@@ -11,9 +11,10 @@ import { dateOf, filterHref, headlinePosts, postHref, projectPosts, publishedPos
 const published = await publishedPosts();
 const posts = published.filter(({ data }) => !data.archived);
 const headlines = headlinePosts(published);
+const headlineIds = new Set(headlines.map(({ id }) => id));
+const defaultRecentIds = new Set(posts.filter(({ id }) => !headlineIds.has(id)).slice(0, 5).map(({ id }) => id));
 const topics = topicsOf(posts);
 const projects = projectPosts(posts).slice(0, 2);
-const recentLimit = 5;
 const counts = new Map<string, number>();
 for (const { data } of posts) {
   for (const tag of new Set(data.tags)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
@@ -31,7 +32,7 @@ const popularTags = [...counts]
         <img src={site.avatar} width="112" height="112" alt="" fetchpriority="high" />
       </a>
       <div class="hero-copy">
-        <h1>你好，我是 <span lang="en">{site.name}</span></h1>
+        <h1><span>你好，我是</span> <span lang="en">{site.name}</span></h1>
         <p class="hero-description">{site.heroDescription}</p>
         <div class="hero-links">
           <a class="soft-button" href={site.github} target="_blank" rel="noopener"><Icon name="github" size={15} /> GitHub <Icon name="arrow-up-right" size={12} /></a>
@@ -40,8 +41,8 @@ const popularTags = [...counts]
         </div>
       </div>
     </div>
-    <svg class="hero-wave" viewBox="0 0 1440 24" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 15C255 24 505 24 760 13S1210 2 1440 12V24H0Z" fill="currentColor" />
+    <svg class="hero-wave" viewBox="0 0 1440 28" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 16C240 28 505 27 760 14S1210 1 1440 11V28H0Z" fill="currentColor" />
     </svg>
   </section>
 
@@ -55,7 +56,7 @@ const popularTags = [...counts]
               <article class="headline-card" data-headline>
                 <a href={postHref(post)}>
                   <div class="headline-meta">
-                    <span class:list={['headline-label', { pinned: post.data.featured === true }]}>{post.data.featured === true ? '精选' : '最新'}</span>
+                    <span class="headline-label">{post.data.featured === true ? '精选' : '最新'}</span>
                     <time datetime={dateOf(post)}>{dateOf(post)}</time>
                   </div>
                   <h3>{titleOf(post)}</h3>
@@ -68,7 +69,7 @@ const popularTags = [...counts]
         </section>
       )}
 
-      <section class="home-section" data-recent-posts data-recent-limit={recentLimit} aria-labelledby="recent-title">
+      <section class="home-section" data-recent-posts aria-labelledby="recent-title">
         <div class="section-bar">
           <h2 id="recent-title">最近发布</h2>
           <a href="/posts/" class="section-link">全部文章 <Icon name="arrow-right" size={15} /></a>
@@ -81,11 +82,13 @@ const popularTags = [...counts]
         )}
         <p class="sr-only" role="status" data-recent-status></p>
         <ul class="latest-list">
-          {posts.map((post, index) => (
-            <li data-recent-row={JSON.stringify(post.data.tags)} hidden={index >= recentLimit}><PostRow post={post} showSummary /></li>
+          {published.map((post) => (
+            <li data-recent-row={JSON.stringify(post.data.tags)} data-recent-default={defaultRecentIds.has(post.id) ? '' : undefined} hidden={!defaultRecentIds.has(post.id)}>
+              <PostRow post={post} showSummary showArchived />
+            </li>
           ))}
         </ul>
-        {!posts.length && <p class="empty-state">暂无已发布文章。</p>}
+        <p class="empty-state" data-recent-empty hidden={defaultRecentIds.size > 0}>{published.length ? '暂无其他文章。' : '暂无已发布文章。'}</p>
       </section>
     </div>
 
@@ -93,8 +96,8 @@ const popularTags = [...counts]
       {topics.length > 0 && (
         <section class="sidebar-section" aria-labelledby="topics-title">
           <h2 id="topics-title">专题</h2>
-          <ul class="tag-list">
-            {topics.map(([topic]) => <li><a class="tag" href={filterHref('series', topic)} data-sound-tap>{topic}</a></li>)}
+          <ul class="tag-list topic-links">
+            {topics.map(([topic]) => <li><a href={filterHref('series', topic)} data-sound-tap>{topic} <Icon name="chevron-right" size={12} /></a></li>)}
           </ul>
         </section>
       )}
@@ -115,30 +118,3 @@ const popularTags = [...counts]
     </aside>
   </div>
 </Base>
-
-<script>
-  document.addEventListener('astro:page-load', () => {
-    const recent = document.querySelector<HTMLElement>('[data-recent-posts]');
-    if (!recent) return;
-    const buttons = [...recent.querySelectorAll<HTMLButtonElement>('[data-recent-tag]')];
-    const rows = [...recent.querySelectorAll<HTMLElement>('[data-recent-row]')].map((row) => ({
-      row,
-      tags: JSON.parse(row.dataset.recentRow!) as string[],
-    }));
-    const limit = Number(recent.dataset.recentLimit);
-    const status = recent.querySelector<HTMLElement>('[data-recent-status]')!;
-
-    recent.onclick = (event) => {
-      const button = (event.target as Element).closest<HTMLButtonElement>('[data-recent-tag]');
-      if (!button) return;
-      const value = button.dataset.recentTag;
-      for (const option of buttons) option.setAttribute('aria-pressed', String(option === button));
-      let visible = 0;
-      for (const { row, tags } of rows) {
-        row.hidden = visible >= limit || (!!value && !tags.includes(value));
-        if (!row.hidden) visible++;
-      }
-      status.textContent = '显示 ' + visible + ' 篇文章';
-    };
-  });
-</script>

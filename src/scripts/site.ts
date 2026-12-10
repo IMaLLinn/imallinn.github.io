@@ -212,6 +212,31 @@ function setupCommand(dialog: HTMLDialogElement, signal: AbortSignal) {
   input.addEventListener('input', () => void search(), { signal });
 }
 
+function setupRecentPosts(recent: HTMLElement, signal: AbortSignal) {
+  const buttons = [...recent.querySelectorAll<HTMLButtonElement>('[data-recent-tag]')];
+  const rows = [...recent.querySelectorAll<HTMLElement>('[data-recent-row]')].map((row) => ({
+    row,
+    tags: JSON.parse(row.dataset.recentRow!) as string[],
+    visibleByDefault: row.hasAttribute('data-recent-default'),
+  }));
+  const status = recent.querySelector<HTMLElement>('[data-recent-status]')!;
+  const empty = recent.querySelector<HTMLElement>('[data-recent-empty]')!;
+
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      const tag = button.dataset.recentTag;
+      for (const option of buttons) option.setAttribute('aria-pressed', String(option === button));
+      let visible = 0;
+      for (const { row, tags, visibleByDefault } of rows) {
+        row.hidden = !(tag ? tags.includes(tag) : visibleByDefault);
+        if (!row.hidden) visible++;
+      }
+      empty.hidden = visible > 0;
+      status.textContent = '显示 ' + visible + ' 篇文章';
+    }, { signal });
+  }
+}
+
 let pageListeners: AbortController | undefined;
 document.addEventListener('astro:page-load', () => {
   pageListeners?.abort();
@@ -221,6 +246,8 @@ document.addEventListener('astro:page-load', () => {
   if (dialog) setupCommand(dialog, signal);
   const sound = document.querySelector<HTMLButtonElement>('[data-sound-toggle]');
   if (sound) bindSoundToggle(sound, signal);
+  const recent = document.querySelector<HTMLElement>('[data-recent-posts]');
+  if (recent) setupRecentPosts(recent, signal);
 
   const contact = document.querySelector<HTMLButtonElement>('[data-copy-contact]');
   contact?.addEventListener('click', async () => {

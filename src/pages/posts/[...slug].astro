@@ -31,6 +31,16 @@ const series = post?.data.series
   ? posts?.filter(({ data }) => data.series === post.data.series).sort((a, b) =>
     (a.data.seriesOrder ?? Infinity) - (b.data.seriesOrder ?? Infinity) || +a.data.pubDate - +b.data.pubDate)
   : undefined;
+const shownTerms = new Set<string>();
+const articleTerms = [
+  ...(post?.data.categories ?? []).map((term) => ({ filter: 'category' as const, term })),
+  ...(post?.data.tags ?? []).map((term) => ({ filter: 'tag' as const, term })),
+].filter(({ term }) => {
+  const key = term.toLowerCase();
+  if (shownTerms.has(key)) return false;
+  shownTerms.add(key);
+  return true;
+});
 ---
 {to && <LegacyRedirect to={to} />}
 {post && Content && (
@@ -43,8 +53,11 @@ const series = post?.data.series
         {post.data.archived && <p class="article-archive-note">写于早期学习阶段，仅作存档记录。</p>}
         <p>{post.data.description}</p>
         <div class="tag-list">
-          {post.data.categories.map((category) => <a class="tag article-category" href={filterHref('category', category, post.data.archived)} data-sound-tap>{category}</a>)}
-          {post.data.tags.map((tag) => <a class="tag" href={filterHref('tag', tag, post.data.archived)} data-sound-tap>#{tag}</a>)}
+          {articleTerms.map(({ filter, term }) => (
+            <a class:list={['tag', { 'article-category': filter === 'category' }]} href={filterHref(filter, term, post.data.archived)} data-sound-tap>
+              {filter === 'tag' ? '#' + term : term}
+            </a>
+          ))}
         </div>
       </header>
 
