@@ -146,6 +146,8 @@ for step in range(max_steps):
 
 本轮使用 Retail 文本半双工模式。论文中的双控场景以 Telecom 为例，Agent 和模拟用户可以各自操作共享环境，用户侧操作也会改变下一步能看到的状态。本文的 Retail 对话由双方轮流发言，换货写入由客服 Agent 侧的工具执行。实验范围只有这组 Retail 文本任务。 [τ²-bench 论文](https://arxiv.org/abs/2506.07982)
 
+在任务对象里读 `reward_basis` 时，还要对照实际配置的检查条目和结果里的 `reward_info`。这样才能从满分判断哪些行为已经由评分器核验。本轮正式任务的奖励项和实际断言配置见第 9 节。
+
 ### 为什么用户模拟器也需要固定？
 
 真实用户可能表达不清、改口或接受错误方案。为了批量评测，框架用另一个模型模拟用户，按照任务指定的信息和目标与 Agent 互动。
@@ -356,6 +358,22 @@ python -c "from scripts.analyze import load_rows, pass_metrics; print(pass_metri
 
 不要直接运行上一周的整个 `analyze.py` 主程序。它包含 80 道 dev 的完整性校验、单轮任务的分片和发布门，不适用于 Agent。Agent 一次试次是完整任务，而不是单次模型调用；5 秒和 0.02 元等单轮门槛不能未经重新定义直接套用。
 
+下载公开仓库后找不到上述 `results.json` 是正常的。正式运行的原始结果在作者本地，仓库提供的是脚本、配置说明和汇总报告。只复习时，可以用本页 9.1 节的 3×3 结果表走一遍统计。下面的示例手工把公开表转换成与解析器一致的最少字段，可直接用项目函数验证，无需 τ²-bench 环境和 API。
+
+```python
+from scripts.analyze import pass_metrics
+
+results = {"0": [1, 0, 1], "1": [0, 1, 1], "6": [1, 0, 0]}
+rows = [
+    {"id": task_id, "trial": trial, "grading": {"pass": bool(outcome)}}
+    for task_id, outcomes in results.items()
+    for trial, outcome in enumerate(outcomes, start=1)
+]
+print(pass_metrics(rows))
+```
+
+输出应包含 `questions=3`、`requests=9`、`pass@1≈0.5556`、`pass@3=1.0`、`pass^3=0.0`。这里的 `bool(outcome)` 只用于手工录入的 0 和 1。真实解析流程先检查奖励是否缺失、是否为合法数值，再按预定标准把 `reward == 1` 映射为通过，不能直接对原始奖励做 `bool(reward)`，否则 0.5 也会被误判为通过。
+
 同理，当前 `pass_metrics()` 假定每题三次，因此单试次冒烟只能验证解析与奖励，不应调用它计算正式三次通过率。
 
 上面两条命令的预期结果是先打印「成功转换 9 条 Agent 评测记录」，再看到 3 道题、9 个试次，pass@1 为约 0.5556，pass@3 为 1，pass^3 为 0。若只持有冒烟文件，先转换到一个新的输出路径，再核对单行的 `id="0"`、`trial=1`、`grading.reward=1.0`、`tool_calls=5`。报缺少试次时，先核对是否读错文件或输入只有部分结果。解析器会拒绝覆盖原始输入，输出路径仍应选一个尚未使用的名字，避免覆盖已有派生文件。
@@ -438,7 +456,7 @@ python -m uv run --offline --no-sync python `
 
 ## 9. 第九步：正式小样本实验
 
-冒烟和离线验证通过后，固定三道 Retail 任务，每道三次。原计划的任务 2 涉及额外自然语言断言，为降低第一阶段配置和收费复杂度，本轮改选 0、1、6。这三道题实际自然语言断言列表为空，不需要额外 Judge 调用。
+冒烟和离线验证通过后，固定三道 Retail 任务，每道三次。原计划的任务 2 涉及额外自然语言断言，为降低第一阶段配置和收费复杂度，本轮改选 0、1、6。三道题的 `reward_basis` 都列有 `DB` 和 `NL_ASSERTION`，但实际自然语言断言列表为空，因此没有额外的 Judge 调用。 [本轮 Agent 配置与奖励规则](https://github.com/IMaLLinn/LLM-Eval-Lab/blob/7fc5db2a48f03672d29860fde5117ec3ff925887/reports/agent_v1.md)
 
 | 任务 | 考查能力 |
 | --- | --- |

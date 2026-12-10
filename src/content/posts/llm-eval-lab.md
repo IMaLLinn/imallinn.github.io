@@ -126,7 +126,7 @@ def askmodel(prompt):
 {"id": 3, "prompt": "中国的首都是哪里？只输出城市名。", "expected": "北京"}
 ```
 
-JSONL（JSON Lines）规定每行是一个完整的 JSON 对象。这与整个文件只包含一个大 JSON 数组不同：可以逐行读取、逐行写入，不需要每生成一条记录就重写整个文件。
+JSON Lines 要求文件使用 UTF-8 编码，每行放一个有效的 JSON 值，用换行分隔。对象、数组、数字、字符串和 `null` 都是有效值，空行不符合格式规范。本项目进一步约定每行必须是一个对象，带有 `id`、`prompt` 和 `expected` 等字段。按记录分行后，程序可以逐行解析或追加，也能把坏记录定位到具体行。 [JSON Lines 格式规范](https://jsonlines.org/)
 
 ```python
 with open("questions.jsonl", "r", encoding="utf-8") as file:
@@ -145,6 +145,8 @@ with open("questions.jsonl", "r", encoding="utf-8") as file:
 **面试需要知道：** JSONL 适合流式处理和增量记录，但它本身不提供事务、唯一键或并发写入保护。一个进程集中写入、校验每行以及明确记录主键，仍然是必要的。
 
 读取报错时先定位行号，检查该行是否因为异常退出只写了一半，或者文件被写成了整个 JSON 数组。数据能读出来但统计对不上时，再按主键查重复和缺失。举例说，结果写了三行也可能是试次 `[1, 2, 2]`。行数正确，试次 3 依然缺失。
+
+上面的 `if not line.strip()` 是这个读取示例接受空行的做法。正式校验仍可以拒绝空行。另一种容易混淆的情况是整个文件只有一行 `[ {...}, {...} ]`。它是一个数组值，语法上可以解析，但不符合项目「每行一道题、能用 `question["prompt"]` 取字段」的记录结构。
 
 ### 先做一次离线练习
 
@@ -191,6 +193,8 @@ print(f"写入 {len(questions)} 条")
 
 1. 打开原仓库的 [`questions.jsonl`](https://github.com/IMaLLinn/LLM-Eval-Lab/blob/e4a8c088f73ac76cd17038d078c6684b018c53d1/questions.jsonl)。这一版有三道题，字段叫 `id`、`prompt`、`expected`。拿第一道题找到相同编号的 [`results.jsonl`](https://github.com/IMaLLinn/LLM-Eval-Lab/blob/e4a8c088f73ac76cd17038d078c6684b018c53d1/results.jsonl) 记录，对照题目、参考答案和模型回答。归档样例是早期结果，字段比当前脚本少。
 2. 下载仓库后，在 `callmodel.py` 所在目录执行 `python callmodel.py --help`。应看到 `--model` 和 `--price-period` 两个选项。这一步只查看说明，不输入密钥。原仓库的 `.python-version` 记录了 Python 3.12.10，可先用 `python --version` 对照。
+
+3. 要复现真实历史请求，在对应版本目录里选择帮助中列出的模型，并手动传入适用的计价时段。旧脚本用 `getpass()` 读密钥。结果文件形如 `<模型名>results_<run_id>.jsonl`，打开后按题号依次核对 `status`、回答、耗时和 Token 用量。没有自己的 API 凭据或余额时，可以直接用第 1 步的公开归档练习核对。
 
 ## 4. 异常处理与重试
 

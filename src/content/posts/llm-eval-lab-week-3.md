@@ -524,6 +524,10 @@ warning = current < mu - 2 * sigma
 
 DeepSeek Flash 在这批任务中的通过表现优于 Qwen Plus，但 P95 仍超出发布门。Qwen Plus 技术支持、关键回归题以及 P95 未达门槛，并存在成本证据缺失。结论是本轮暂无合格候选，不是推荐 DeepSeek 无条件上线。
 
+表里的通过率可以还原为计数。DeepSeek Flash 的 pass@1 是 `230/240`，Qwen Plus 是 `192/240`。Majority@3 分别是 `76/80` 和 `64/80`，相应 Wilson 95% 区间是 87.84%–98.04% 和 69.95%–87.30%。pass^3 分别是 `76/80` 和 `62/80`，其区间是 87.84%–98.04% 和 67.21%–85.27%。代码单测的分母是每个模型 390 个用例，分别通过 390 和 369 个。 [双模型正式报告](https://github.com/IMaLLinn/LLM-Eval-Lab/blob/3fd8ef7e26a8a997fffb726a96a17537b49e14b0/reports/baseline_v1.md)
+
+前面定义的服务指标在报告里也有真实对照。拿 Qwen Plus 复习，最终完整的 204 条回答全部符合格式，所以按完整回答算是 100%。以 240 个逻辑试次为分母，格式合规率为 `204/240=85%`。首尝试未完整有 `116/240=48.33%`，人工补跑后最终未完整是 `36/240=15%`。最终接口及超时失败率为 0%，因为剩余的 36 次都归为截断。三组数字一起读，才能看出最终接口可用与实际交付完整之间的差距。另一个容易看反的数字是已知生成费用。两模型分别累计到 ¥0.316298 和 ¥0.2096644，Qwen 有 97 次首跑缺用量，因此这个小计无法用来断定完整生成成本更低。 [双模型费用与服务指标](https://github.com/IMaLLinn/LLM-Eval-Lab/blob/3fd8ef7e26a8a997fffb726a96a17537b49e14b0/reports/baseline_v1.md)
+
 ### 三个应该记住的真实失败案例
 
 **案例一：输出被截断。** Qwen Plus 的关键任务 `support-021` 三次触及 1024 Token 上限。模型是否具备完整解决能力仍不明确，但在当前预算与配置下没有完整交付，应计端到端失败。不能偷偷增加上限后与原始结果混算。
@@ -539,6 +543,23 @@ DeepSeek Flash 在这批任务中的通过表现优于 Qwen Plus，但 P95 仍�
 此外，DeepSeek Flash 的服务端精确快照未知；开发集是自建小样本；主 Judge 存在跨模型复评待仲裁的分歧；14 道题与校准集重叠。非重叠 66 道题的描述性结果仍倾向 DeepSeek，但这些局限都必须进入结论。
 
 本轮评测另报告已知 Judge 费用估计 0.09808635 元，不能与被测模型生成成本混为一谈。四模型扩展因费用暂缓，未执行私有留出集跑分。
+
+### 在没有本地正式结果时复算主检验
+
+公开报告给出了四个配对计数。把它们填进下面这段 Python 可以复算分差与 p 值，所需的输入都在正文里。
+
+```python
+from math import comb
+
+both_pass, only_a, only_b, both_fail = 63, 13, 1, 3
+total = both_pass + only_a + only_b + both_fail
+discordant = only_a + only_b
+tail = sum(comb(discordant, j) for j in range(min(only_a, only_b) + 1))
+print(f"Majority@3 分差: {(only_a - only_b) / total * 100:+.2f} pp")
+print(f"双侧 p 值: {min(1, 2 * tail / 2**discordant):.6f}")
+```
+
+预期得到 `+15.00 pp` 与 `0.001831`。读到这里已经可以独立复核主检验。要逐条核对试次字段和每个发布门的输入，再使用下面的本地评分文件。
 
 ### 用现有评分文件复查正式结果
 
