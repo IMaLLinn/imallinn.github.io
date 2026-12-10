@@ -1,4 +1,5 @@
 import 'giscus';
+import { playSound } from './sound';
 
 let pageListeners: AbortController | undefined;
 
@@ -10,6 +11,22 @@ document.addEventListener('astro:page-load', () => {
   if (!body) return;
   pageListeners = new AbortController();
   const { signal } = pageListeners;
+
+  const like = document.querySelector<HTMLButtonElement>('[data-article-like]');
+  if (like) {
+    const key = 'jude-like:' + like.dataset.articleLike;
+    try { like.setAttribute('aria-pressed', String(localStorage.getItem(key) === 'on')); } catch {}
+    like.addEventListener('click', () => {
+      const pressed = like.getAttribute('aria-pressed') !== 'true';
+      like.setAttribute('aria-pressed', String(pressed));
+      like.classList.toggle('is-sparkling', pressed);
+      try {
+        if (pressed) localStorage.setItem(key, 'on');
+        else localStorage.removeItem(key);
+      } catch {}
+      if (pressed) playSound('like');
+    }, { signal });
+  }
 
   const commentsTemplate = document.querySelector<HTMLTemplateElement>('template[data-comments]');
   const comments = commentsTemplate?.content.firstElementChild;
@@ -33,6 +50,7 @@ document.addEventListener('astro:page-load', () => {
     toolbar.className = 'code-toolbar';
     const label = document.createElement('span');
     label.textContent = block.dataset.language ?? code.className.match(/language-([\w+-]+)/)?.[1] ?? 'text';
+    block.tabIndex = 0;
     const copy = document.createElement('button');
     copy.type = 'button';
     copy.textContent = '复制';
@@ -42,11 +60,17 @@ document.addEventListener('astro:page-load', () => {
       window.clearTimeout(timer);
       try {
         await navigator.clipboard.writeText(code.textContent ?? '');
+        if (signal.aborted) return;
         copy.textContent = '已复制';
+        copy.dataset.copied = '';
       } catch {
+        if (signal.aborted) return;
         copy.textContent = '复制失败';
       }
-      timer = window.setTimeout(() => { copy.textContent = '复制'; }, 1700);
+      timer = window.setTimeout(() => {
+        copy.textContent = '复制';
+        delete copy.dataset.copied;
+      }, 1700);
     }, { signal });
     toolbar.append(label, copy);
     block.before(panel);
@@ -69,27 +93,39 @@ document.addEventListener('astro:page-load', () => {
     const boxImage = lightbox.querySelector('img')!;
     const caption = lightbox.querySelector<HTMLElement>('[data-image-caption]')!;
     const close = lightbox.querySelector<HTMLButtonElement>('[data-lightbox-close]')!;
-    let focused: HTMLElement | null;
+    let focused: HTMLButtonElement | undefined;
     for (const image of body.querySelectorAll<HTMLImageElement>('img')) {
       if (image.closest('a, button')) continue;
-      image.tabIndex = 0;
-      image.setAttribute('role', 'button');
-      image.setAttribute('aria-label', image.alt ? '放大图片：' + image.alt : '放大图片');
-      image.loading = 'lazy';
-      const open = () => {
-        focused = image;
+      image.loading ||= 'lazy';
+      const media = image.closest('picture') ?? image;
+      const parent = media.parentElement;
+      const description = image.title || image.alt;
+      let figure = media.closest('figure');
+      if (!figure && (parent === body || (parent?.tagName === 'P' && parent.childElementCount === 1 && !parent.textContent?.trim()))) {
+        figure = document.createElement('figure');
+        (parent === body ? media : parent).replaceWith(figure);
+        figure.append(media);
+      }
+      let figureCaption = figure?.querySelector('figcaption');
+      if (figure && !figureCaption && description && figure.querySelectorAll('img').length === 1) {
+        figureCaption = document.createElement('figcaption');
+        figureCaption.textContent = description;
+        figure.append(figureCaption);
+      }
+      const zoom = document.createElement('button');
+      zoom.className = 'image-zoom';
+      zoom.type = 'button';
+      zoom.setAttribute('aria-label', image.alt ? '放大图片：' + image.alt : '放大图片');
+      zoom.setAttribute('aria-haspopup', 'dialog');
+      media.replaceWith(zoom);
+      zoom.append(media);
+      zoom.addEventListener('click', () => {
+        focused = zoom;
         boxImage.src = image.currentSrc || image.src;
         boxImage.alt = image.alt;
-        caption.textContent = image.alt;
+        caption.textContent = figureCaption?.textContent?.trim() || description;
         lightbox.showModal();
         close.focus();
-      };
-      image.addEventListener('click', open, { signal });
-      image.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          open();
-        }
       }, { signal });
     }
     close.addEventListener('click', () => lightbox.close(), { signal });
@@ -97,18 +133,38 @@ document.addEventListener('astro:page-load', () => {
     lightbox.addEventListener('close', () => focused?.focus({ preventScroll: true }), { signal });
   }
 
-  const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-toc] a[data-heading]')];
+  const toc = document.querySelector<HTMLDetailsElement>('[data-toc]');
+  if (!toc) return;
+  const links = [...toc.querySelectorAll<HTMLAnchorElement>('a[data-heading]')];
   const sections = links.map((link) => document.getElementById(link.dataset.heading!));
-  if (!sections.length) return;
+  const compact = matchMedia('(width < 56.25rem)');
+  const updateDisclosure = () => { toc.open = !compact.matches; };
+  updateDisclosure();
+  compact.addEventListener('change', updateDisclosure, { signal });
+  toc.addEventListener('click', (event) => {
+    if (compact.matches && event.target instanceof Element && event.target.closest('a[data-heading]') &&
+        !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) toc.open = false;
+  }, { signal });
   let scheduled = false;
   let active = -1;
+  function scrollToActive() {
+    const link = links[active];
+    const list = link?.closest('ol');
+    if (!list || !toc?.open) return;
+    const bounds = list.getBoundingClientRect();
+    const item = link.getBoundingClientRect();
+    if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
+  }
+  toc.addEventListener('toggle', scrollToActive, { signal });
   function syncToc() {
     scheduled = false;
     if (signal.aborted) return;
     let next = 0;
+    const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) + 1;
     for (let index = 0; index < sections.length; index++) {
       const heading = sections[index];
-      if (heading && heading.getBoundingClientRect().top <= 133) next = index;
+      if (heading && heading.getBoundingClientRect().top <= offset) next = index;
     }
     if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
       // The last headings may never reach the top when the page runs out of room to scroll.
@@ -119,16 +175,9 @@ document.addEventListener('astro:page-load', () => {
     }
     if (active === next) return;
     links[active]?.removeAttribute('aria-current');
-    const link = links[next];
-    link.setAttribute('aria-current', 'location');
-    const list = link.closest('ol');
-    if (list) {
-      const bounds = list.getBoundingClientRect();
-      const item = link.getBoundingClientRect();
-      if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
-      else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
-    }
+    links[next].setAttribute('aria-current', 'location');
     active = next;
+    scrollToActive();
   }
   function scheduleToc() {
     if (!scheduled) {

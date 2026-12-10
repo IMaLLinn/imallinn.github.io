@@ -52,20 +52,27 @@ const current = (url: string) => url === '/' ? Astro.url.pathname === url : Astr
     <a href="#main" class="skip-link">跳至正文</a>
     <header class="topbar">
       <div class="site-width topbar-inner">
-        <a class="brand" href="/" aria-label={site.name + '首页'}>{site.name}</a>
-        <nav class="nav-pill" aria-label="主导航" transition:persist="primary-nav">
-          <span class="nav-indicator" aria-hidden="true"></span>
-          {site.nav.map(({ label, href }) => <a href={href} class:list={{ current: current(href) }} aria-current={current(href) ? 'page' : undefined}>{label}</a>)}
+        <a class="brand" href="/" aria-label={site.name + '首页'}>
+          <span>{site.name}</span><span class="brand-initials">{site.initials}</span>
+        </a>
+        <nav class="primary-nav" aria-label="主导航">
+          {site.nav.map(({ label, href }) => <a href={href} aria-current={current(href) ? 'page' : undefined}>{label}</a>)}
         </nav>
         <div class="nav-actions">
-          <button type="button" class="nav-search" aria-label="打开命令面板" data-command-open><Icon name="search" size={17} /><kbd class="mono" aria-hidden="true"><span data-modifier>Ctrl</span><span>K</span></kbd></button>
+          <button type="button" class="nav-search" aria-label="打开命令面板" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" data-command-open><Icon name="search" size={17} /><kbd aria-hidden="true"><span data-modifier>Ctrl</span><span>K</span></kbd></button>
           <button type="button" class="theme-toggle" aria-label="切换浅色或暗黑主题" data-theme-toggle>
-            <span class="icon-moon"><Icon name="moon" size={17} /></span><span class="icon-sun"><Icon name="sun" size={17} /></span>
+            <span class="theme-icons"><Icon name="moon" size={17} /><Icon name="sun" size={17} /></span>
+          </button>
+          <button type="button" class="sound-toggle" aria-label="音效" aria-pressed="false" title="开启音效" data-sound-toggle>
+            <span class="sound-icons"><Icon name="volume-off" size={17} /><Icon name="volume" size={17} /></span>
           </button>
         </div>
       </div>
     </header>
-    <main id="main" class="site-width"><slot /></main>
+    <main id="main">
+      <slot name="intro" />
+      <div class="site-width"><slot /></div>
+    </main>
     <footer class="site-width site-footer">
       <span><b>{site.name}</b><span class="footer-divider"></span>个人技术笔记</span>
       <div><a href={site.github} target="_blank" rel="noopener">GitHub <Icon name="arrow-up-right" size={13} /></a><a href={site.rss}>RSS <Icon name="rss" size={13} /></a></div>

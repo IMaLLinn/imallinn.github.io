@@ -9,6 +9,7 @@ const posts = defineCollection({
   schema: z.object({
     title: z.string().trim().min(1),
     pubDate: z.coerce.date(),
+    updatedDate: z.coerce.date().optional(),
     description: z.string().trim().min(1),
     slug: routeSlug.optional(),
     displayTitle: z.string().trim().min(1).optional(),
@@ -16,7 +17,7 @@ const posts = defineCollection({
     tags: z.array(z.string()).default([]),
     series: z.string().optional(),
     seriesOrder: z.number().optional(),
-    featured: z.enum(['vertical', 'horizontal']).optional(),
+    featured: z.union([z.boolean(), z.enum(['vertical', 'horizontal'])]).optional(),
     featuredOrder: z.number().optional(),
     cover: z.string().optional(),
     accent: z.enum(['emerald', 'violet', 'blue', 'amber', 'rose']).optional(),

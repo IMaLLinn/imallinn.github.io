@@ -12,8 +12,8 @@ const actions = [
   <div class="command-surface">
     <div class="command-input">
       <Icon name="search" size={21} />
-      <input type="search" placeholder="搜索文章，或输入命令…" aria-label="搜索文章与命令" aria-controls="command-results command-actions" autocomplete="off" autofocus />
-      <button type="button" data-command-close aria-label="关闭命令面板"><kbd class="mono">Esc</kbd></button>
+      <input type="search" placeholder="搜索文章，或输入命令…" aria-label="搜索文章与命令" aria-controls="command-results command-actions" aria-describedby="command-shortcuts" autocomplete="off" autofocus />
+      <button type="button" data-command-close aria-label="关闭命令面板"><kbd>Esc</kbd><Icon name="x" size={19} /></button>
     </div>
     <div class="command-scroll">
       <section id="command-results" data-search-group hidden>
@@ -32,6 +32,7 @@ const actions = [
         </section>
       </div>
     </div>
-    <div class="command-footer mono"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>↵</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span></div>
+    <p class="sr-only" role="status" data-command-selection></p>
+    <div class="command-footer mono" id="command-shortcuts"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>↵</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span></div>
   </div>
 </dialog>

@@ -13,8 +13,8 @@ for (const post of await publishedPosts()) {
 ---
 <Base title="归档">
   <div class="inner-page">
-    <header class="page-heading"><span class="section-icon"><Icon name="layers" /></span><h1>归档</h1><p>按发布时间浏览全部笔记。</p></header>
-    <div class="surface archive-panel">
+    <header class="page-heading"><h1>归档</h1><p>按发布时间浏览全部笔记。</p></header>
+    <div class="archive-panel">
       {[...years].map(([year, posts]) => (
         <section class="archive-year">
           <h2 class="mono">{year} <span>{posts.length} 篇</span></h2>

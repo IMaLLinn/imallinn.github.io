@@ -18,26 +18,26 @@ const tagFacet = facets.find(({ filter }) => filter === 'tag')!;
 ---
 <Base title="文章">
   <div class="inner-page" data-post-list>
-    <header class="page-heading"><span class="section-icon"><Icon name="file-text" /></span><h1>文章</h1><p>技术笔记、课程实验与项目记录。</p></header>
-    <section class="surface filter-panel" aria-label="文章筛选">
+    <header class="page-heading"><h1>文章</h1><p>技术笔记、课程实验与项目记录。</p></header>
+    <section class="filter-panel" aria-label="文章筛选">
       {facets.filter(({ filter }) => filter !== 'tag').map(({ filter, activeValues, options }) => (
         <div class="facet">
           <span id={'label-' + filter}>{labels[filter]}</span>
           <div class="facet-options" role="group" aria-labelledby={'label-' + filter}>
-            <button type="button" class="tag" data-filter={filter} data-value="" aria-pressed="true">全部</button>
-            {options.map((value) => <button type="button" class="tag" data-filter={filter} data-value={value} data-archived-only={activeValues.has(value) ? undefined : ''} hidden={!activeValues.has(value)} aria-pressed="false">{value}</button>)}
+            <button type="button" class="tag" data-filter={filter} data-value="" data-sound-tap aria-pressed="true">全部</button>
+            {options.map((value) => <button type="button" class="tag" data-filter={filter} data-value={value} data-sound-tap data-archived-only={activeValues.has(value) ? undefined : ''} hidden={!activeValues.has(value)} aria-pressed="false">{value}</button>)}
           </div>
         </div>
       ))}
       <details class="tag-facet" data-tag-facet>
         <summary class="soft-button"><span data-tag-label>按标签筛选 ({tagFacet.activeValues.size})</span><Icon name="chevron-down" size={14} /></summary>
         <div class="facet-options" role="group" aria-label="标签">
-          <button type="button" class="tag" data-filter="tag" data-value="" aria-pressed="true">全部</button>
-          {tagFacet.options.map((value) => <button type="button" class="tag" data-filter="tag" data-value={value} data-archived-only={tagFacet.activeValues.has(value) ? undefined : ''} hidden={!tagFacet.activeValues.has(value)} aria-pressed="false">{value}</button>)}
+          <button type="button" class="tag" data-filter="tag" data-value="" data-sound-tap aria-pressed="true">全部</button>
+          {tagFacet.options.map((value) => <button type="button" class="tag" data-filter="tag" data-value={value} data-sound-tap data-archived-only={tagFacet.activeValues.has(value) ? undefined : ''} hidden={!tagFacet.activeValues.has(value)} aria-pressed="false">{value}</button>)}
         </div>
       </details>
     </section>
-    <section class="surface list-panel" aria-label="文章列表">
+    <section class="list-panel" aria-label="文章列表">
       <div class="list-toolbar">
         <span class="list-meta" data-filter-status aria-live="polite">共 {active.length} 篇文章</span>
         {archivedCount > 0 && <button type="button" class="soft-button archive-toggle" data-archive-toggle aria-pressed="false">显示早期归档 (+{archivedCount})</button>}

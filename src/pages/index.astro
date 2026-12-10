@@ -2,85 +2,143 @@
 import Base from '../layouts/Base.astro';
 import GitHubActivity from '../components/GitHubActivity.astro';
 import Icon from '../components/Icon.astro';
+import MiniSokoban from '../components/MiniSokoban.astro';
 import PostRow from '../components/PostRow.astro';
 import ProjectVisual from '../components/ProjectVisual.astro';
 import { site } from '../config/site';
-import { activePosts, featuredPost, filterHref, postHref, titleOf, topicsOf } from '../lib/posts';
+import { dateOf, filterHref, headlinePosts, postHref, projectPosts, publishedPosts, titleOf, topicsOf } from '../lib/posts';
 
-const posts = await activePosts();
-const vertical = featuredPost(posts, 'vertical');
-const horizontal = featuredPost(posts, 'horizontal');
+const published = await publishedPosts();
+const posts = published.filter(({ data }) => !data.archived);
+const headlines = headlinePosts(published);
 const topics = topicsOf(posts);
+const projects = projectPosts(posts).slice(0, 2);
+const recentLimit = 5;
+const counts = new Map<string, number>();
+for (const { data } of posts) {
+  for (const tag of new Set(data.tags)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+}
+const popularTags = [...counts]
+  .filter(([tag]) => !site.projectTags.includes(tag.toLowerCase()))
+  .sort(([a, aCount], [b, bCount]) => bCount - aCount || a.localeCompare(b, site.locale))
+  .slice(0, 5)
+  .map(([tag]) => tag);
 ---
 <Base>
-  <div class="bento grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4" transition:animate="none">
-    <section class="tile hero lg:col-span-2 lg:row-span-2">
-      <div class="hero-content">
-        <h1 lang="en"><span>{site.headline[0]}</span>{' '}<span>{site.headline[1]}</span></h1>
-        <p class="hero-description">{site.heroDescription.map((phrase) => <><wbr /><span>{phrase}</span></>)}</p>
-      </div>
-      <div class="hero-actions">
-        <a class="avatar" href="/about/" aria-label={site.name}><img src={site.avatar} width="34" height="34" alt="" /></a>
-        <a class="soft-button" href={site.github} target="_blank" rel="noopener"><Icon name="github" size={15} /> GitHub <Icon name="arrow-up-right" size={12} /></a>
-        <a class="soft-button" href={site.rss}><Icon name="rss" size={14} /> RSS</a>
-        <a class="soft-button" href="/about/"><Icon name="user" size={14} /> 关于我</a>
-      </div>
-    </section>
-
-    <article class="tile vertical-feature lg:row-span-2">
-      {vertical && <ProjectVisual post={vertical} priority presentation="vertical" />}
-      <a class="feature-arrow" href={vertical ? postHref(vertical) : '/projects/'} aria-label={vertical ? '阅读 ' + titleOf(vertical) : '查看项目'}><Icon name="arrow-up-right" size={18} /></a>
-      <a class="feature-caption" href={vertical ? postHref(vertical) : '/projects/'}>
-        <h2>{vertical ? titleOf(vertical) : '查看项目'}</h2>
-        {vertical && <div class="feature-tags">{vertical.data.tags.slice(0, 2).map((tag) => <span>{tag}</span>)}</div>}
+  <section class="hero" slot="intro">
+    <div class="site-width hero-inner">
+      <a href="/about/" class="hero-portrait" aria-label="关于 Jude Linn">
+        <img src={site.avatar} width="112" height="112" alt="" fetchpriority="high" />
       </a>
-    </article>
-
-    <button type="button" class="tile shortcut" aria-label="打开命令面板" data-command-open>
-      <div class="shortcut-keys mono" aria-hidden="true"><kbd data-modifier>Ctrl</kbd><kbd>K</kbd></div>
-    </button>
-
-    <GitHubActivity posts={posts.length} series={topics.length} />
-
-    <section class="tile tech-tile lg:col-span-2">
-      <h2 class="tile-label"><Icon name="grid" size={17} /> Tech Stack</h2>
-      <ul class="stack-list">
-        {site.stack.map(({ label, icon }) => <li><Icon name={icon} size={17} /><span>{label}</span></li>)}
-      </ul>
-    </section>
-
-    <a href={horizontal ? postHref(horizontal) : '/projects/'} class="tile horizontal-feature lg:col-span-2">
-      <div class="horizontal-copy">
-        <span class="tile-label"><Icon name="layers" size={16} /> {horizontal?.data.tags[0] ?? '精选项目'}</span>
-        <h2>{horizontal ? titleOf(horizontal) : '查看项目'}</h2>
-        {horizontal && <p>{horizontal.data.summary || horizontal.data.description}</p>}
+      <div class="hero-copy">
+        <h1>你好，我是 <span lang="en">{site.name}</span></h1>
+        <p class="hero-description">{site.heroDescription}</p>
+        <div class="hero-links">
+          <a class="soft-button" href={site.github} target="_blank" rel="noopener"><Icon name="github" size={15} /> GitHub <Icon name="arrow-up-right" size={12} /></a>
+          <a class="soft-button" href={`mailto:${site.email}`}><Icon name="mail" size={15} /> Email</a>
+          <a class="soft-button" href={site.repository} target="_blank" rel="noopener"><Icon name="file-code" size={15} /> 博客源码</a>
+        </div>
       </div>
-      {horizontal && <ProjectVisual post={horizontal} priority presentation="horizontal" />}
-      <span class="horizontal-arrow"><Icon name="arrow-up-right" size={18} /></span>
-    </a>
+    </div>
+    <svg class="hero-wave" viewBox="0 0 1440 24" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 15C255 24 505 24 760 13S1210 2 1440 12V24H0Z" fill="currentColor" />
+    </svg>
+  </section>
 
-    <section class="tile recent lg:col-span-3 lg:row-span-2">
-      <div class="section-bar">
-        <h2><span class="section-icon"><Icon name="file-text" size={18} /></span>最近的笔记</h2>
-        <a href="/posts/" class="section-link">全部文章 <Icon name="arrow-up-right" size={15} /></a>
-      </div>
-      <div class="latest-list">
-        {posts.slice(0, 5).map((post) => <PostRow post={post} />)}
+  <div class="home-columns">
+    <div class="home-reading">
+      {headlines.length > 0 && (
+        <section class="home-section" aria-labelledby="headlines-title">
+          <div class="section-bar"><h2 id="headlines-title">主推文章</h2></div>
+          <div class="headline-grid">
+            {headlines.map((post) => (
+              <article class="headline-card" data-headline>
+                <a href={postHref(post)}>
+                  <div class="headline-meta">
+                    <span class:list={['headline-label', { pinned: post.data.featured === true }]}>{post.data.featured === true ? '精选' : '最新'}</span>
+                    <time datetime={dateOf(post)}>{dateOf(post)}</time>
+                  </div>
+                  <h3>{titleOf(post)}</h3>
+                  <p>{post.data.summary || post.data.description}</p>
+                  <span class="headline-read">阅读 <Icon name="arrow-right" size={15} /></span>
+                </a>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section class="home-section" data-recent-posts data-recent-limit={recentLimit} aria-labelledby="recent-title">
+        <div class="section-bar">
+          <h2 id="recent-title">最近发布</h2>
+          <a href="/posts/" class="section-link">全部文章 <Icon name="arrow-right" size={15} /></a>
+        </div>
+        {popularTags.length > 0 && (
+          <div class="tag-list recent-filters" role="group" aria-label="按标签筛选最近发布的文章">
+            <button class="tag" type="button" data-recent-tag="" data-sound-tap aria-pressed="true">全部</button>
+            {popularTags.map((tag) => <button class="tag" type="button" data-recent-tag={tag} data-sound-tap aria-pressed="false">{tag}</button>)}
+          </div>
+        )}
+        <p class="sr-only" role="status" data-recent-status></p>
+        <ul class="latest-list">
+          {posts.map((post, index) => (
+            <li data-recent-row={JSON.stringify(post.data.tags)} hidden={index >= recentLimit}><PostRow post={post} showSummary /></li>
+          ))}
+        </ul>
         {!posts.length && <p class="empty-state">暂无已发布文章。</p>}
-      </div>
-    </section>
+      </section>
+    </div>
 
-    <section class="tile roadmap lg:row-span-2">
-      <div class="section-bar"><h2><span class="section-icon"><Icon name="milestone" size={18} /></span>课程与专题</h2></div>
-      <ul class="roadmap-list">
-        {topics.map(([topic, count]) => (
-          <li><a href={filterHref('series', topic)}><span class="topic-node"></span><span>{topic}</span><span class="topic-count mono">{count}</span></a></li>
-        ))}
-      </ul>
-      {!topics.length && <p class="empty-state">暂无专题。</p>}
-    </section>
+    <aside class="home-sidebar" aria-label="站点侧栏">
+      {topics.length > 0 && (
+        <section class="sidebar-section" aria-labelledby="topics-title">
+          <h2 id="topics-title">专题</h2>
+          <ul class="tag-list">
+            {topics.map(([topic]) => <li><a class="tag" href={filterHref('series', topic)} data-sound-tap>{topic}</a></li>)}
+          </ul>
+        </section>
+      )}
+      {projects.length > 0 && (
+        <section class="sidebar-section sidebar-projects" aria-labelledby="projects-title">
+          <div class="section-bar">
+            <h2 id="projects-title">精选项目</h2>
+            <a href="/projects/" class="section-link">全部 <Icon name="arrow-right" size={14} /></a>
+          </div>
+          <div>{projects.map((post) => <ProjectVisual post={post} compact />)}</div>
+        </section>
+      )}
+      <section class="sidebar-section" aria-labelledby="mini-game-title">
+        <h2 id="mini-game-title">迷你推箱子</h2>
+        <MiniSokoban />
+      </section>
+      <GitHubActivity />
+    </aside>
   </div>
 </Base>
+
 <script>
-  import '../scripts/home';
+  document.addEventListener('astro:page-load', () => {
+    const recent = document.querySelector<HTMLElement>('[data-recent-posts]');
+    if (!recent) return;
+    const buttons = [...recent.querySelectorAll<HTMLButtonElement>('[data-recent-tag]')];
+    const rows = [...recent.querySelectorAll<HTMLElement>('[data-recent-row]')].map((row) => ({
+      row,
+      tags: JSON.parse(row.dataset.recentRow!) as string[],
+    }));
+    const limit = Number(recent.dataset.recentLimit);
+    const status = recent.querySelector<HTMLElement>('[data-recent-status]')!;
+
+    recent.onclick = (event) => {
+      const button = (event.target as Element).closest<HTMLButtonElement>('[data-recent-tag]');
+      if (!button) return;
+      const value = button.dataset.recentTag;
+      for (const option of buttons) option.setAttribute('aria-pressed', String(option === button));
+      let visible = 0;
+      for (const { row, tags } of rows) {
+        row.hidden = visible >= limit || (!!value && !tags.includes(value));
+        if (!row.hidden) visible++;
+      }
+      status.textContent = '显示 ' + visible + ' 篇文章';
+    };
+  });
 </script>

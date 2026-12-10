@@ -36,16 +36,17 @@ seriesOrder: 7
 
 ## 首页精选与截图
 
-把以下字段加到文章的 Front Matter 中。使用 `vertical` 占据竖版主打位，使用 `horizontal` 占据横版精选位。同位置默认取最新发布文章，显式设置 `featuredOrder` 时数字越小越优先。
+首页主推两篇文章。带 `featured: true` 的非草稿文章按 `pubDate` 倒序优先展示，剩余位置由最新发布的非草稿文章补齐。`updatedDate` 可记录最后更新日期。`featured: vertical/horizontal` 和 `featuredOrder` 仍可读取，首页已改用布尔值精选。
 
 ```yaml
-displayTitle: "项目名称"
-featured: vertical
+displayTitle: "文章展示标题"
+featured: true
+updatedDate: 2026-11-25
 visualStyle: pixel
 cover: /images/projects/meow-push.png
 ```
 
-真实截图可放到 `public/images/projects/meow-push.png` 或 `public/images/projects/harmony-calculator.png`，然后在对应文章的 `cover` 写公开路径。两篇精选文章目前分别使用 `pixel` 和 `chart` 封面。也可把 `cover` 直接指向现有截图，例如 `/posts/2026-summer-mobile-development-experiment-4/images/level-3-play.png`。未填 `cover` 或加载失败时使用 `visualStyle`，也可以同时省略两项，让系统按文章标签选择绘图风格。
+真实截图可放到 `public/images/projects/meow-push.png` 或 `public/images/projects/harmony-calculator.png`，然后在对应文章的 `cover` 写公开路径。也可把 `cover` 直接指向现有截图，例如 `/posts/2026-summer-mobile-development-experiment-4/images/level-3-play.png`。未填 `cover` 或加载失败时使用 `visualStyle`，也可以同时省略两项，让系统按文章标签选择绘图风格。
 
 `visualStyle` 支持 `pixel`、`chart`、`terminal`、`grid`。添加 `repoUrl`、`demoUrl` 或「项目」标签可以让文章出现在项目页。
 
@@ -53,7 +54,7 @@ cover: /images/projects/meow-push.png
 
 1. 本地预览后，将 `feat/astro-bento` 的改动提交并推送到 GitHub，合并到默认分支 `master`。
 2. 在 GitHub 仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。
-3. 合并推送会触发 `.github/workflows/deploy.yml`。如果切换 Pages 来源时合并已完成，可以在 `master` 上手动运行 **Deploy Astro to GitHub Pages**。
+3. 合并推送会触发 `.github/workflows/deploy.yml`。工作流也会在北京时间每日 06:23 申请构建，刷新 GitHub 活跃数据。可以在 `master` 上手动运行 **Deploy Astro to GitHub Pages**。
 4. 在 **Actions** 确认部署成功后访问 [Jude Linn](https://imallinn.github.io/)。
 
 详见 [Astro 的 GitHub Pages 部署指南](https://docs.astro.build/en/guides/deploy/github/)。

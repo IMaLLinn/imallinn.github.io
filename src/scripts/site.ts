@@ -2,6 +2,7 @@ import { navigate } from 'astro:transitions/client';
 import Fuse from 'fuse.js';
 import type { SearchPost } from '../lib/search';
 import { loadSearchPosts } from './search';
+import { bindSoundToggle, playSound } from './sound';
 
 const root = document.documentElement;
 const modifier = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
@@ -22,6 +23,7 @@ function toggleTheme() {
   dark = !dark;
   document.documentElement.classList.toggle('dark', dark);
   try { localStorage.setItem('jude-theme', dark ? 'dark' : 'light'); } catch {}
+  playSound();
 }
 
 document.addEventListener('astro:before-swap', (event) => {
@@ -58,7 +60,13 @@ function resultRow(post: SearchPost, query: string) {
   const source = snippet ? post.body.slice(Math.max(0, matchAt - 18), matchAt + query.length + 40) : post.description;
   const detail = document.createElement('small');
   const metadata = [post.series, ...post.tags].filter(Boolean).join(' · ');
-  detail.append(highlighted(source + (snippet ? '…' : '') + (metadata ? ' · ' + metadata : ''), query));
+  detail.append(highlighted(source + (snippet ? '…' : ''), query));
+  if (metadata) {
+    const tags = document.createElement('span');
+    tags.className = 'mono';
+    tags.append(highlighted(' · ' + metadata, query));
+    detail.append(tags);
+  }
   link.append(title, detail);
   return link;
 }
@@ -68,6 +76,7 @@ function setupCommand(dialog: HTMLDialogElement, signal: AbortSignal) {
   const results = dialog.querySelector<HTMLElement>('[data-search-results]')!;
   const group = dialog.querySelector<HTMLElement>('[data-search-group]')!;
   const status = dialog.querySelector<HTMLElement>('[data-search-status]')!;
+  const selection = dialog.querySelector<HTMLElement>('[data-command-selection]')!;
   const actions = dialog.querySelector<HTMLElement>('[data-command-actions]')!;
   const scrollArea = dialog.querySelector<HTMLElement>('.command-scroll')!;
   const staticItems = [...actions.querySelectorAll<HTMLElement>('[data-command-item]')];
@@ -83,7 +92,9 @@ function setupCommand(dialog: HTMLDialogElement, signal: AbortSignal) {
     const options = items();
     active = options.length ? (index + options.length) % options.length : 0;
     options.forEach((item, position) => item.classList.toggle('selected', position === active));
-    if (scroll) options[active]?.scrollIntoView({ block: 'nearest' });
+    const selected = options[active];
+    if (scroll) selected?.scrollIntoView({ block: 'nearest' });
+    selection.textContent = scroll ? selected?.querySelector('strong, span')?.textContent ?? '' : '';
   }
 
   async function search() {
@@ -127,8 +138,9 @@ function setupCommand(dialog: HTMLDialogElement, signal: AbortSignal) {
     }
   }
 
-  function open() {
-    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  function open(trigger?: HTMLElement) {
+    if (dialog.open) return;
+    opener = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     dialog.showModal();
     input.value = '';
     input.focus();
@@ -136,17 +148,24 @@ function setupCommand(dialog: HTMLDialogElement, signal: AbortSignal) {
   }
 
   document.addEventListener('keydown', (event) => {
+    if (event.isComposing) return;
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       if (dialog.open) dialog.close();
       else open();
       return;
     }
-    if (!dialog.open || event.isComposing) return;
+    if (!dialog.open) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      dialog.close();
+      return;
+    }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      input.focus();
-      select(active + (event.key === 'ArrowDown' ? 1 : -1), true);
+      const focused = items().findIndex((item) => item === document.activeElement);
+      input.focus({ preventScroll: true });
+      select((focused === -1 ? active : focused) + (event.key === 'ArrowDown' ? 1 : -1), true);
     }
     if (event.key === 'Enter' && event.target === input) {
       event.preventDefault();
@@ -156,8 +175,10 @@ function setupCommand(dialog: HTMLDialogElement, signal: AbortSignal) {
   document.addEventListener('click', (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (target.closest('[data-command-open]')) open();
+    const trigger = target.closest<HTMLElement>('[data-command-open]');
+    if (trigger) open(trigger);
     if (target.closest('[data-theme-toggle]')) toggleTheme();
+    if (target.closest('[data-sound-tap]')) playSound();
   }, { signal });
   dialog.addEventListener('click', async (event) => {
     const target = event.target;
@@ -187,55 +208,8 @@ function setupCommand(dialog: HTMLDialogElement, signal: AbortSignal) {
       }
     }
   }, { signal });
-  dialog.addEventListener('close', () => opener?.focus(), { signal });
+  dialog.addEventListener('close', () => { if (!dialog.open) opener?.focus({ preventScroll: true }); }, { signal });
   input.addEventListener('input', () => void search(), { signal });
-}
-
-function setupNavigation(nav: HTMLElement, signal: AbortSignal) {
-  const links = [...nav.querySelectorAll<HTMLAnchorElement>('a')];
-  let current: HTMLAnchorElement | undefined;
-  let hovered: HTMLAnchorElement | null = null;
-  let focused: HTMLAnchorElement | null = null;
-
-  function placeIndicator() {
-    const link = hovered ?? focused ?? current;
-    nav.style.setProperty('--nav-x', `${link?.offsetLeft ?? 0}px`);
-    nav.style.setProperty('--nav-width', `${link?.offsetWidth ?? 0}px`);
-    nav.toggleAttribute('data-indicator', !!link);
-  }
-
-  function syncCurrent() {
-    const pathname = location.pathname;
-    current = links.find(({ pathname: href }) => href === '/' ? pathname === href : pathname.startsWith(href));
-    for (const link of links) {
-      link.classList.toggle('current', link === current);
-      if (link === current) link.setAttribute('aria-current', 'page');
-      else link.removeAttribute('aria-current');
-    }
-    placeIndicator();
-  }
-
-  function linkAt(target: EventTarget | null) {
-    const link = target instanceof Element ? target.closest<HTMLAnchorElement>('a') : null;
-    return link && nav.contains(link) ? link : null;
-  }
-
-  nav.addEventListener('pointerover', (event) => {
-    if (event.pointerType === 'touch') return;
-    hovered = linkAt(event.target);
-    placeIndicator();
-  }, { signal });
-  nav.addEventListener('pointerleave', () => { hovered = null; placeIndicator(); }, { signal });
-  nav.addEventListener('focusin', (event) => { focused = linkAt(event.target); placeIndicator(); }, { signal });
-  nav.addEventListener('focusout', (event) => { focused = linkAt(event.relatedTarget); placeIndicator(); }, { signal });
-  document.addEventListener('astro:after-swap', syncCurrent, { signal });
-
-  const resize = new ResizeObserver(placeIndicator);
-  resize.observe(nav);
-  for (const link of links) resize.observe(link);
-  signal.addEventListener('abort', () => resize.disconnect(), { once: true });
-  syncCurrent();
-  nav.dataset.ready = '';
 }
 
 let pageListeners: AbortController | undefined;
@@ -245,8 +219,8 @@ document.addEventListener('astro:page-load', () => {
   const { signal } = pageListeners;
   const dialog = document.querySelector<HTMLDialogElement>('[data-command]');
   if (dialog) setupCommand(dialog, signal);
-  const nav = document.querySelector<HTMLElement>('.nav-pill');
-  if (nav) setupNavigation(nav, signal);
+  const sound = document.querySelector<HTMLButtonElement>('[data-sound-toggle]');
+  if (sound) bindSoundToggle(sound, signal);
 
   const contact = document.querySelector<HTMLButtonElement>('[data-copy-contact]');
   contact?.addEventListener('click', async () => {
@@ -260,13 +234,6 @@ document.addEventListener('astro:page-load', () => {
 
   for (const key of document.querySelectorAll('[data-modifier]')) key.textContent = modifier;
 
-  for (const tile of document.querySelectorAll<HTMLElement>('.bento .tile')) {
-    tile.addEventListener('pointermove', (event) => {
-      const rect = tile.getBoundingClientRect();
-      tile.style.setProperty('--mx', `${event.clientX - rect.left}px`);
-      tile.style.setProperty('--my', `${event.clientY - rect.top}px`);
-    }, { signal, passive: true });
-  }
   for (const cover of document.querySelectorAll<HTMLImageElement>('[data-project-visual] > img')) {
     function showFallback() {
       cover.hidden = true;

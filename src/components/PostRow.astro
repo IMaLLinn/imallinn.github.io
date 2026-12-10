@@ -1,15 +1,24 @@
 ---
-import type { Post } from '../lib/posts';
-import { dateOf, postHref, titleOf } from '../lib/posts';
-import Icon from './Icon.astro';
+import { dateOf, postHref, readingMinutes, titleOf, type Post } from '../lib/posts';
 
-const { post, showArchived = false } = Astro.props as { post: Post; showArchived?: boolean };
+interface Props {
+  post: Post;
+  showArchived?: boolean;
+  showSummary?: boolean;
+}
+const { post, showArchived = false, showSummary = false } = Astro.props;
 const category = post.data.categories[0];
+const date = dateOf(post);
 ---
-<a class="post-row" href={postHref(post)}>
-  <span class="post-row-icon"><Icon name="file-text" size={16} /></span>
-  <span class="post-row-title">{titleOf(post)}</span>
-  {showArchived && post.data.archived && <span class="archive-badge">归档</span>}
-  {category && <span class="category-pill">{category}</span>}
-  <time class="mono" datetime={dateOf(post)}>{dateOf(post)}</time>
+<a class:list={['post-row', { 'post-row-summary': showSummary }]} href={postHref(post)}>
+  <span class="post-row-copy">
+    <span class="post-row-title">{titleOf(post)}</span>
+    {showSummary && <span class="post-row-description">{post.data.summary || post.data.description}</span>}
+  </span>
+  <span class="post-row-meta">
+    {showArchived && post.data.archived && <span class="tag archive-badge">归档</span>}
+    {!showSummary && category && <span class="tag category-pill">{category}</span>}
+    <time datetime={date}>{date}</time>
+    {showSummary && <span class="mono">{readingMinutes(post)} 分钟</span>}
+  </span>
 </a>

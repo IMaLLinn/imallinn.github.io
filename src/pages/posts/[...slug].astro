@@ -43,12 +43,20 @@ const series = post?.data.series
         {post.data.archived && <p class="article-archive-note">写于早期学习阶段，仅作存档记录。</p>}
         <p>{post.data.description}</p>
         <div class="tag-list">
-          {post.data.categories.map((category) => <a class="tag article-category" href={filterHref('category', category, post.data.archived)}>{category}</a>)}
-          {post.data.tags.map((tag) => <a class="tag" href={filterHref('tag', tag, post.data.archived)}>#{tag}</a>)}
+          {post.data.categories.map((category) => <a class="tag article-category" href={filterHref('category', category, post.data.archived)} data-sound-tap>{category}</a>)}
+          {post.data.tags.map((tag) => <a class="tag" href={filterHref('tag', tag, post.data.archived)} data-sound-tap>#{tag}</a>)}
         </div>
       </header>
 
       <div class="reading-layout">
+        {headings.length > 0 && (
+          <details class="toc" data-toc>
+            <summary>本页目录 <Icon name="chevron-down" size={15} /></summary>
+            <nav aria-label="本页目录">
+              <ol>{headings.map(({ depth, text, slug }) => <li class={'toc-depth-' + depth}><a href={'#' + encodeURIComponent(slug)} data-heading={slug}>{text}</a></li>)}</ol>
+            </nav>
+          </details>
+        )}
         <div class="reading-column">
           {series && post.data.series && (
             <details class="surface series-panel">
@@ -57,6 +65,12 @@ const series = post?.data.series
             </details>
           )}
           <div class="prose max-w-none article-prose" data-article-body><Content /></div>
+          <div class="article-reaction">
+            <button class="soft-button like-button" type="button" data-article-like={postHref(post)} aria-pressed="false">
+              <Icon name="heart" size={17} /> <span>喜欢这篇</span>
+              <span class="like-sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            </button>
+          </div>
           <nav class="article-pager" aria-label="上一篇和下一篇">
             {newer && <a class="surface" href={postHref(newer)}><small>上一篇</small><span>{titleOf(newer)}</span></a>}
             {older && <a class="surface" href={postHref(older)}><small>下一篇</small><span>{titleOf(older)}</span></a>}
@@ -79,17 +93,9 @@ const series = post?.data.series
             </section>
           )}
         </div>
-        {headings.length > 0 && (
-          <aside class="toc">
-            <nav aria-label="本页目录" data-toc>
-              <h2><Icon name="file-text" size={16} /> 本页目录</h2>
-              <ol>{headings.map(({ depth, text, slug }) => <li class={'toc-depth-' + depth}><a href={'#' + encodeURIComponent(slug)} data-heading={slug}>{text}</a></li>)}</ol>
-            </nav>
-          </aside>
-        )}
       </div>
       <dialog class="lightbox" data-lightbox aria-label="文章图片预览">
-        <div><button type="button" data-lightbox-close aria-label="关闭图片预览"><Icon name="x" size={24} /></button><img alt="" /><p data-image-caption></p></div>
+        <div><button class="soft-button" type="button" data-lightbox-close aria-label="关闭图片预览"><Icon name="x" size={20} /></button><img alt="" /><p data-image-caption></p></div>
       </dialog>
     </article>
   </Base>

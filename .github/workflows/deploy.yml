@@ -3,6 +3,8 @@ name: Deploy Astro to GitHub Pages
 on:
   push:
     branches: [master]
+  schedule:
+    - cron: '23 22 * * *'
   workflow_dispatch:
 
 concurrency:

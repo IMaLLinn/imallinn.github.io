@@ -27,19 +27,22 @@ const dateFormat = new Intl.DateTimeFormat('en-CA', {
 });
 export const dateOf = (post: Post) => dateFormat.format(post.data.pubDate);
 
+const newestFirst = (a: Post, b: Post) => +b.data.pubDate - +a.data.pubDate || slugOf(a).localeCompare(slugOf(b));
+
 export async function publishedPosts() {
   const posts = await getCollection('posts', ({ data }) => !data.draft);
-  return posts.sort((a, b) => +b.data.pubDate - +a.data.pubDate || slugOf(a).localeCompare(slugOf(b)));
+  return posts.sort(newestFirst);
 }
 
-export async function activePosts() {
-  return (await publishedPosts()).filter(({ data }) => !data.archived);
+export function headlinePosts(posts: Post[]) {
+  return posts.filter(({ data }) => !data.draft).sort((a, b) =>
+    Number(b.data.featured === true) - Number(a.data.featured === true) || newestFirst(a, b),
+  ).slice(0, 2);
 }
 
-export function featuredPost(posts: Post[], slot: NonNullable<Post['data']['featured']>) {
-  return posts.filter(({ data }) => data.featured === slot).sort((a, b) =>
-    (a.data.featuredOrder ?? Infinity) - (b.data.featuredOrder ?? Infinity) || +b.data.pubDate - +a.data.pubDate,
-  )[0];
+export function projectPosts(posts: Post[]) {
+  return posts.filter(({ data }) => typeof data.featured === 'string' ||
+    data.repoUrl || data.demoUrl || data.tags.some((tag) => site.projectTags.includes(tag.toLowerCase())));
 }
 
 export function topicsOf(posts: Post[]) {
